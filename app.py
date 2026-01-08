@@ -12,7 +12,7 @@ DATA_FOLDER = "fastabend_daten"
 if not os.path.exists(DATA_FOLDER):
     os.makedirs(DATA_FOLDER)
 
-# 1. HAUSHALTE (Liste aus deiner Vorgabe)
+# 1. HAUSHALTE
 HAUSHALTE = [
     "1. Grützner, Cilly", "2. Bröker, Uli", "3. Tatje, Hans-Jürgen", "4. Krause-Hettlage", 
     "5. Banken, Sandra", "6. Brügge, Manfred", "7. Ostendorf, Hildegard", "8. Dirksmeyer, Klementine", 
@@ -35,9 +35,7 @@ HAUSHALTE = [
     "72. Wessel, Manfred", "73. Ende, Benedikt", "74. Kurzen, Steffi", "75. Platzhalter 1", "76. Platzhalter 2"
 ]
 
-# 2. STRAFEN & PREISE (Liste mit Standardpreisen)
-# Wir mappen den Text auf einen Standardpreis. 
-# Bei "variabel" setzen wir 0.00 oder einen Startwert.
+# 2. STRAFEN & PREISE
 STRAFEN_DICT = {
     "1. Umlage Haushalt": 10.00,
     "2. Umlage Alleinstehend": 5.00,
@@ -52,7 +50,7 @@ STRAFEN_DICT = {
     "11. Abgeschlossene Berufsausbildung/Beförderung": 2.50,
     "12. Geschäftseröffnung": 5.00,
     "13. Eintritt in den Ruhestand": 2.50,
-    "14. Neues Gebäude / Bauliche Veränderungen": 0.00, # Variabel
+    "14. Neues Gebäude / Bauliche Veränderungen": 0.00,
     "15. Nichtweitergabe Bauernsprache (10 Min)": 0.50,
     "16. Nichtanzeige eines Sterbefalles": 0.50,
     "17. Nichtanzeige Geburtstag/Jubiläum/Hochzeit": 1.50,
@@ -65,17 +63,15 @@ STRAFEN_DICT = {
     "24. Nichtfügen in die Tagesordnung": 0.50,
     "25. Unanständiges Betragen / Schlägerei": 2.50,
     "26. Nichtmitglieder Teilnahme": 2.50,
-    "27. Nichterfüllen Bringepflicht": 0.00, # Offen
+    "27. Nichterfüllen Bringepflicht": 0.00,
     "28. Neuanschaffungen (Auto, Ebike etc)": 2.50,
-    "29. Spenden": 0.00 # Offen
+    "29. Spenden": 0.00
 }
-
 STRAFEN_LISTE = list(STRAFEN_DICT.keys())
 
 # --- HELPER FUNKTIONEN ---
 
 def load_data(filename):
-    """Lädt die Tabelle oder erstellt eine neue."""
     filepath = os.path.join(DATA_FOLDER, f"{filename}.csv")
     if os.path.exists(filepath):
         return pd.read_csv(filepath)
@@ -83,12 +79,10 @@ def load_data(filename):
         return pd.DataFrame(columns=["Haushalt", "Grund", "Betrag", "Zeitstempel"])
 
 def save_data(df, filename):
-    """Speichert die Tabelle."""
     filepath = os.path.join(DATA_FOLDER, f"{filename}.csv")
     df.to_csv(filepath, index=False)
 
 def generate_pdf(df, filename):
-    """Erstellt ein PDF der Tabelle."""
     pdf = FPDF()
     pdf.add_page()
     pdf.set_font("Arial", size=12)
@@ -102,7 +96,7 @@ def generate_pdf(df, filename):
 
     # Tabellenkopf
     pdf.set_font("Arial", 'B', 10)
-    col_width = [60, 90, 30] # Breite der Spalten
+    col_width = [60, 90, 30]
     pdf.cell(col_width[0], 10, "Name", 1)
     pdf.cell(col_width[1], 10, "Grund", 1)
     pdf.cell(col_width[2], 10, "Betrag", 1)
@@ -112,16 +106,15 @@ def generate_pdf(df, filename):
     pdf.set_font("Arial", size=10)
     gesamtsumme = 0
     for index, row in df.iterrows():
-        # Text kürzen falls zu lang für PDF
-        name = (row['Haushalt'][:30] + '..') if len(row['Haushalt']) > 30 else row['Haushalt']
-        grund = (row['Grund'][:50] + '..') if len(row['Grund']) > 50 else row['Grund']
-        betrag = f"{row['Betrag']:.2f} EUR"
+        name = (str(row['Haushalt'])[:30] + '..') if len(str(row['Haushalt'])) > 30 else str(row['Haushalt'])
+        grund = (str(row['Grund'])[:50] + '..') if len(str(row['Grund'])) > 50 else str(row['Grund'])
+        betrag = f"{float(row['Betrag']):.2f} EUR"
         
         pdf.cell(col_width[0], 10, name, 1)
         pdf.cell(col_width[1], 10, grund, 1)
         pdf.cell(col_width[2], 10, betrag, 1)
         pdf.ln()
-        gesamtsumme += row['Betrag']
+        gesamtsumme += float(row['Betrag'])
 
     # Summe
     pdf.ln(5)
@@ -137,97 +130,96 @@ st.title("🍻 Fastabend Abrechnung App")
 
 # --- SIDEBAR: Listenverwaltung ---
 st.sidebar.header("Listen-Verwaltung")
-
-# Vorhandene Listen finden
 files = [f.replace(".csv", "") for f in os.listdir(DATA_FOLDER) if f.endswith(".csv")]
 if not files:
     files = ["Neue_Liste"]
 
-# Auswahl oder Neuerstellung
 selected_list = st.sidebar.selectbox("Tabelle wählen:", files)
 new_list_name = st.sidebar.text_input("ODER neue Liste erstellen (Name):")
 
 if st.sidebar.button("Neue Liste anlegen"):
     if new_list_name:
-        # Leere Tabelle speichern, um Datei zu erzeugen
         empty_df = pd.DataFrame(columns=["Haushalt", "Grund", "Betrag", "Zeitstempel"])
         save_data(empty_df, new_list_name)
         st.sidebar.success(f"Liste '{new_list_name}' erstellt! Bitte oben auswählen.")
         st.rerun()
 
-# Aktive Liste setzen
 current_list = new_list_name if new_list_name else selected_list
 df = load_data(current_list)
 
-# Lösch-Funktion
 st.sidebar.markdown("---")
-if st.sidebar.button("⚠️ Diese Liste löschen"):
+if st.sidebar.button("⚠️ Diese gesamte Liste löschen"):
     os.remove(os.path.join(DATA_FOLDER, f"{current_list}.csv"))
     st.sidebar.warning("Liste gelöscht.")
     st.rerun()
 
 # --- HAUPTBEREICH: Eingabe ---
-
 st.subheader(f"Bearbeite: {current_list}")
 
 col1, col2 = st.columns(2)
-
 with col1:
     haushalt = st.selectbox("1. Haushalt wählen", HAUSHALTE)
-
 with col2:
-    # Callback Logik: Wenn Grund gewählt wird, Preis vorschlagen
     def update_price():
         st.session_state.preis_input = STRAFEN_DICT[st.session_state.grund_select]
+    grund = st.selectbox("2. Strafe / Grund wählen", STRAFEN_LISTE, key="grund_select", on_change=update_price)
 
-    grund = st.selectbox(
-        "2. Strafe / Grund wählen", 
-        STRAFEN_LISTE, 
-        key="grund_select",
-        on_change=update_price
-    )
-
-# Preis Input (wird durch Callback oben gefüllt, ist aber überschreibbar)
 if "preis_input" not in st.session_state:
-    st.session_state.preis_input = 10.00 # Default für ersten Eintrag
+    st.session_state.preis_input = 10.00 
 
 betrag = st.number_input("Betrag (€)", min_value=0.00, step=0.50, format="%.2f", key="preis_input")
 
 if st.button("Hinzufügen", type="primary"):
-    # Neuen Eintrag erstellen
     new_entry = {
         "Haushalt": haushalt,
         "Grund": grund,
         "Betrag": betrag,
         "Zeitstempel": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     }
-    # An DataFrame anhängen
     df = pd.concat([df, pd.DataFrame([new_entry])], ignore_index=True)
-    # Speichern
     save_data(df, current_list)
     st.success("Eintrag hinzugefügt!")
     st.rerun()
 
-# --- TABELLE & AUSWERTUNG ---
+# --- TABELLE & LÖSCHFUNKTION ---
 st.markdown("---")
 st.subheader("Aktuelle Einträge")
 
-# Tabelle anzeigen (mit Index, damit man Zeilen identifizieren kann)
-st.dataframe(df, use_container_width=True)
-
-# Summe berechnen
-total_sum = df["Betrag"].sum()
-st.metric(label="GESAMTSUMME", value=f"{total_sum:.2f} €")
-
-# --- LETZTE ZEILE LÖSCHEN ---
-if not df.empty:
-    if st.button("Letzten Eintrag löschen"):
-        df = df[:-1] # Letzte Zeile weg
-        save_data(df, current_list)
-        st.rerun()
+if df.empty:
+    st.info("Noch keine Einträge vorhanden.")
+else:
+    # Wir erstellen eine schöne Kopfzeile
+    h1, h2, h3, h4 = st.columns([3, 4, 2, 1])
+    h1.markdown("**Name**")
+    h2.markdown("**Grund**")
+    h3.markdown("**Betrag**")
+    h4.markdown("**Aktion**")
+    
+    # Wir iterieren durch die Tabelle und erstellen für JEDE Zeile einen Löschen-Button
+    for index, row in df.iterrows():
+        c1, c2, c3, c4 = st.columns([3, 4, 2, 1])
+        
+        with c1: st.write(row['Haushalt'])
+        with c2: st.write(row['Grund'])
+        with c3: st.write(f"{float(row['Betrag']):.2f} €")
+        with c4:
+            # Der Button bekommt einen eindeutigen Key durch den Index
+            if st.button("🗑️", key=f"del_{index}", help="Eintrag löschen"):
+                # Zeile löschen
+                df = df.drop(index)
+                # Speichern
+                save_data(df, current_list)
+                # Seite neu laden
+                st.rerun()
+    
+    # Gesamtsumme anzeigen
+    st.markdown("---")
+    total_sum = df["Betrag"].sum()
+    st.metric(label="GESAMTSUMME", value=f"{total_sum:.2f} €")
 
 # --- PDF EXPORT ---
 if not df.empty:
+    st.markdown("---")
     pdf_bytes = generate_pdf(df, current_list)
     st.download_button(
         label="📄 Tabelle als PDF herunterladen",
